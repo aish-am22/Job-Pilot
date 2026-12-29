@@ -9,13 +9,19 @@
     "lint": "node node_modules/next/dist/bin/next lint"
   },
   "dependencies": {
+    "@browserbasehq/stagehand": "4.5.0",
+    "@google/genai": "3.12.0",
+    "@react-pdf/renderer": "^4.9.2",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.121.0",
     "next": "^16.5.3",
+    "pdf-parse": "2.4.5",
     "posthog-js": "^1.467.13",
     "posthog-node": "^6.13.5",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4.3.5",

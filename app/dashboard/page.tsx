@@ -1,47 +1,40 @@
-import Link from "next/link";
-import { AuthenticatedNav } from "@/components/layout/AuthenticatedNav";
+import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
 import { PostHogIdentify } from "@/components/analytics/PostHogIdentify";
-import { requireSupabaseUser } from "@/lib/supabase-server";
+import { AuthenticatedNav } from "@/components/layout/AuthenticatedNav";
+import { getDashboardStats } from "@/lib/dashboard-stats";
+import { getDashboardActivity } from "@/lib/dashboard-activity";
+import { getDashboardAnalytics } from "@/lib/dashboard-analytics";
+import { createSupabaseServer, requireSupabaseUser } from "@/lib/supabase-server";
+import { getProfileCompletion, parseProfileRecord } from "@/lib/profile";
 
 export default async function DashboardPage() {
   const user = await requireSupabaseUser();
+  const supabase = await createSupabaseServer();
+  const metadataName = user.user_metadata.full_name;
+  const alternateName = user.user_metadata.name;
+  const fallbackName = typeof metadataName === "string"
+    ? metadataName
+    : typeof alternateName === "string"
+      ? alternateName
+      : "";
+  const [profileResult, stats, activities, analytics] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    getDashboardStats(supabase, user.id),
+    getDashboardActivity(supabase, user.id),
+    getDashboardAnalytics(user.id),
+  ]);
+  const { data, error } = profileResult;
+
+  if (error) console.error("[dashboard/page] Could not load the saved profile", error);
+
+  const profile = parseProfileRecord(error ? null : data, user.email ?? "", fallbackName);
+  const profileComplete = getProfileCompletion(profile).isComplete;
 
   return (
-    <main className="authenticated-page">
+    <main className="authenticated-page dashboard-page">
       <PostHogIdentify userId={user.id} />
-      <AuthenticatedNav />
-
-      <div className="authenticated-content">
-        <section className="page-intro" aria-labelledby="dashboard-heading">
-          <p className="auth-eyebrow">JOB SEARCH OVERVIEW</p>
-          <h1 id="dashboard-heading">Welcome to JobPilot</h1>
-          <p>Your signed-in home for your profile, job matches, and company research.</p>
-        </section>
-
-        <section className="overview-card" aria-labelledby="getting-started-heading">
-          <div className="overview-card-copy">
-            <p className="card-eyebrow">GET STARTED</p>
-            <h2 id="getting-started-heading">Build your job search profile</h2>
-            <p>
-              Add your experience and skills so JobPilot can help you focus on roles that fit.
-            </p>
-          </div>
-          <Link className="button button-dark" href="/profile">Set up your profile</Link>
-        </section>
-
-        <section className="overview-card activity-card" aria-labelledby="activity-heading">
-          <div className="section-heading-row">
-            <div>
-              <p className="card-eyebrow">YOUR WORKSPACE</p>
-              <h2 id="activity-heading">Recent activity</h2>
-            </div>
-            <span className="coming-soon-badge">Coming soon</span>
-          </div>
-          <p className="empty-state-copy">
-            Your searches and company research will show up here as you use JobPilot.
-          </p>
-        </section>
-      </div>
+      <AuthenticatedNav showSignOut={false} />
+      <DashboardOverview profileComplete={profileComplete} stats={stats} activities={activities} analytics={analytics} />
     </main>
   );
 }
